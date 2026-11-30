@@ -25,8 +25,15 @@ export default function MonthPage() {
   const s = summarize(month, fixed, expenses, income, new Date(), carry, paid);
   const due = fixedFor(fixed, month).sort((a, b) => a.day - b.day);
   const name = (id: string) => categories.find((c) => c.id === id)?.name ?? "?";
+  // Paid fixed payments are listed with the expenses, on their due day; they're managed above and on the Plan tab.
+  const rows = [
+    ...expenses.map((e) => ({ ...e, isFixed: false })),
+    ...due
+      .filter((f) => isPaid(f, month, new Date(), paid))
+      .map((f) => ({ ...f, date: `${month}-${String(Math.min(f.day, daysIn(month))).padStart(2, "0")}`, isFixed: true })),
+  ];
   const totals = new Map<string, number>();
-  for (const e of expenses) totals.set(e.categoryId, (totals.get(e.categoryId) ?? 0) + e.amount);
+  for (const e of rows) totals.set(e.categoryId, (totals.get(e.categoryId) ?? 0) + e.amount);
   const today = isoDate(new Date());
   const defaultDate = today.startsWith(month) ? today : `${month}-01`;
 
@@ -210,7 +217,7 @@ export default function MonthPage() {
                     <span className="shrink-0">{fmt(amount)}</span>
                   </button>
                   {openCat === id &&
-                    expenses
+                    rows
                       .filter((e) => e.categoryId === id)
                       .sort((a, b) => b.date.localeCompare(a.date))
                       .map((e) => (
@@ -223,7 +230,7 @@ export default function MonthPage() {
                       ))}
                 </div>
               ))
-            : [...expenses]
+            : [...rows]
             .sort((a, b) => b.date.localeCompare(a.date))
             .map((e, i, arr) => (
               <div
@@ -234,36 +241,44 @@ export default function MonthPage() {
                   <div className="truncate">{e.title}</div>
                   <div className="text-xs text-muted-foreground">
                     {e.date.slice(8)}. · {name(e.categoryId)}
+                    {e.isFixed && " · Fixed"}
                   </div>
                 </div>
                 <div className="flex shrink-0 items-center gap-1">
                   {fmt(e.amount)}
-                  <Button
-                    variant="ghost"
-                    size="icon"
-                    aria-label={`Edit ${e.title}`}
-                    onClick={() => {
-                      setEditing(e);
-                      window.scrollTo({ top: 0 });
-                    }}
-                  >
-                    <Pencil className="size-4" />
-                  </Button>
-                  <Button
-                    variant="ghost"
-                    size="icon"
-                    aria-label={`Delete ${e.title}`}
-                    onClick={() => {
-                      if (editing?.id === e.id) setEditing(null);
-                      db.expenses.delete(e.id);
-                    }}
-                  >
-                    <Trash2 className="size-4" />
-                  </Button>
+                  {e.isFixed ? (
+                    // spacer keeps amounts aligned with rows that have two buttons
+                    <span className="w-17 shrink-0" />
+                  ) : (
+                    <>
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        aria-label={`Edit ${e.title}`}
+                        onClick={() => {
+                          setEditing(e);
+                          window.scrollTo({ top: 0 });
+                        }}
+                      >
+                        <Pencil className="size-4" />
+                      </Button>
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        aria-label={`Delete ${e.title}`}
+                        onClick={() => {
+                          if (editing?.id === e.id) setEditing(null);
+                          db.expenses.delete(e.id);
+                        }}
+                      >
+                        <Trash2 className="size-4" />
+                      </Button>
+                    </>
+                  )}
                 </div>
               </div>
             ))}
-          {!expenses.length && <p className="text-sm text-muted-foreground">Nothing yet this month.</p>}
+          {!rows.length && <p className="text-sm text-muted-foreground">Nothing yet this month.</p>}
         </CardContent>
       </Card>
 
