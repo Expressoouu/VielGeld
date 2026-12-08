@@ -1,9 +1,10 @@
 "use client";
 
 import { Lock, LockOpen, Pencil, ThumbsDown, ThumbsUp, Trash2 } from "lucide-react";
-import { useRef, useState } from "react";
+import { useState } from "react";
 import { toast } from "sonner";
 import { CategorySelect } from "@/components/category-select";
+import { SwipeRow } from "@/components/swipe-row";
 import { Button } from "@/components/ui/button";
 import { Card, CardAction, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -11,7 +12,6 @@ import { daysIn, fixedFor, isoDate, isPaid, partsOf, splitExpense, summarize } f
 import { db, newId, type Expense, type Part, type Rating } from "@/lib/db";
 import { useMonth, useMonthData } from "@/lib/hooks";
 import { fmt, toCents } from "@/lib/money";
-import { swipeStep } from "@/lib/swipe";
 
 export default function MonthPage() {
   const month = useMonth();
@@ -21,7 +21,6 @@ export default function MonthPage() {
   const [openCat, setOpenCat] = useState<string | null>(null); // category expanded in the by-category view
   const [unlocked, setUnlocked] = useState(false); // ticking a payment needs an unlock first, and it re-locks after each tick
   const [splits, setSplits] = useState<(Partial<Part> & { key: string })[]>([]); // extra category rows in the expense form
-  const touch = useRef<{ x: number; y: number } | null>(null);
   if (!data) return null;
 
   const { categories, fixed, expenses, income, carry, paid } = data;
@@ -76,28 +75,6 @@ export default function MonthPage() {
 
   // Rating the same way twice clears it.
   const rate = (e: Expense, rating: Rating) => db.expenses.update(e.id, { rating: e.rating === rating ? undefined : rating });
-
-  // Swipe right = good, left = bad; arrow keys do the same without a touchscreen.
-  const swipeProps = (e: Expense) => ({
-    "data-swipe": true, // keeps the shell from also switching tabs
-    tabIndex: 0,
-    "aria-label": `${e.title}, ${e.rating ?? "not rated"}. Right arrow marks good, left arrow bad.`,
-    role: "group",
-    onTouchStart: (t: React.TouchEvent) => {
-      touch.current = t.touches.length === 1 ? { x: t.touches[0].clientX, y: t.touches[0].clientY } : null;
-    },
-    onTouchEnd: (t: React.TouchEvent) => {
-      const t0 = touch.current;
-      touch.current = null;
-      if (!t0) return;
-      const step = swipeStep(t.changedTouches[0].clientX - t0.x, t.changedTouches[0].clientY - t0.y);
-      if (step) rate(e, step < 0 ? "good" : "bad");
-    },
-    onKeyDown: (k: React.KeyboardEvent) => {
-      if (k.key === "ArrowRight") rate(e, "good");
-      if (k.key === "ArrowLeft") rate(e, "bad");
-    },
-  });
 
   async function addIncome(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -295,12 +272,9 @@ export default function MonthPage() {
               ))
             : [...rows]
             .sort((a, b) => b.date.localeCompare(a.date))
-            .map((e, i, arr) => (
-              <div
-                key={e.id}
-                {...(e.isFixed ? {} : swipeProps(e))}
-                className={`flex items-center justify-between gap-2 ${i > 0 && arr[i - 1].date !== e.date ? "border-t border-primary pt-2" : ""}`}
-              >
+            .map((e, i, arr) => {
+              const row = (
+                <div className="flex items-center justify-between gap-2">
                 <div className="min-w-0">
                   <div className="flex items-center gap-1">
                     <span className="truncate">{e.title}</span>
@@ -344,8 +318,20 @@ export default function MonthPage() {
                     </>
                   )}
                 </div>
-              </div>
-            ))}
+                </div>
+              );
+              return (
+                <div key={e.id} className={i > 0 && arr[i - 1].date !== e.date ? "border-t border-primary pt-2" : ""}>
+                  {e.isFixed ? (
+                    row
+                  ) : (
+                    <SwipeRow label={`${e.title}, ${"rating" in e && e.rating ? e.rating : "not rated"}. Right arrow marks good, left arrow bad.`} onRate={(r) => rate(e, r)}>
+                      {row}
+                    </SwipeRow>
+                  )}
+                </div>
+              );
+            })}
           {!rows.length && <p className="text-sm text-muted-foreground">Nothing yet this month.</p>}
         </CardContent>
       </Card>
