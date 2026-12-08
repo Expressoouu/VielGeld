@@ -102,6 +102,7 @@ export default function MonthPage() {
               <div className={`text-lg font-semibold ${(v as number) < 0 && label !== "Spent" && label !== "Fixed" ? "text-destructive" : ""}`}>
                 {fmt(v as number)}
               </div>
+              {label === "Fixed" && s.pendingTotal > 0 && <div className="text-xs text-muted-foreground">{fmt(s.pendingTotal)} to go</div>}
             </CardContent>
           </Card>
         ))}
