@@ -7,7 +7,9 @@ export const newId = () => crypto.randomUUID();
 export type Category = { id: string; name: string };
 // A fixed payment is active in every month from `from` through `until` (both "YYYY-MM"; until is open-ended when absent).
 export type Fixed = { id: string; title: string; amount: number; categoryId: string; day: number; from: string; until?: string };
-export type Expense = { id: string; title: string; amount: number; categoryId: string; date: string };
+// `parts` is only set on a split expense: its amounts add up to `amount`, and `categoryId` is one of them.
+export type Part = { categoryId: string; amount: number };
+export type Expense = { id: string; title: string; amount: number; categoryId: string; date: string; parts?: Part[] };
 // Money that came in on `date`. A balance correction is an income row too (negative if the balance was lower than tracked).
 export type Income = { id: string; title: string; amount: number; date: string };
 export type Setting = { key: string; value: string };

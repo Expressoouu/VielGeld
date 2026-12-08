@@ -1,4 +1,4 @@
-import type { Expense, Fixed, Income } from "./db.ts";
+import type { Expense, Fixed, Income, Part } from "./db.ts";
 
 export const isoDate = (d: Date) =>
   `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
@@ -17,6 +17,19 @@ export const daysIn = (month: string) => {
 
 export const fixedFor = (fixed: Fixed[], month: string) =>
   fixed.filter((f) => f.from <= month && (!f.until || month <= f.until));
+
+/** What an expense or fixed payment contributes to each category. */
+export const partsOf = (x: Part & { parts?: Part[] }): Part[] => x.parts ?? [x];
+
+/** Carves `carved` out of `total`; `mainId` gets the rest. Null if a part isn't above 0 or they exceed the total. */
+export function splitExpense(total: number, mainId: string, carved: Part[]) {
+  const rest = total - carved.reduce((s, p) => s + p.amount, 0);
+  if (!carved.every((p) => p.amount > 0) || !(rest >= 0)) return null;
+  const by = new Map<string, number>(rest ? [[mainId, rest]] : []);
+  for (const p of carved) by.set(p.categoryId, (by.get(p.categoryId) ?? 0) + p.amount);
+  const parts = [...by].map(([categoryId, amount]) => ({ categoryId, amount }));
+  return { categoryId: parts[0].categoryId, parts: parts.length > 1 ? parts : undefined };
+}
 
 /** A fixed payment counts once its due day has passed (day 31 clamps to month end) or it was ticked off by hand (`manual` = ids). Earlier months are fully paid. */
 export const isPaid = (f: Fixed, month: string, today: Date, manual: Set<string>) => {
@@ -55,7 +68,7 @@ export function summarize(month: string, allFixed: Fixed[], expenses: Expense[],
   const remaining = incomeTotal + carry - fixedTotal - variableTotal;
 
   const byCat = new Map<string, number>();
-  for (const x of [...fixed, ...expenses]) byCat.set(x.categoryId, (byCat.get(x.categoryId) ?? 0) + x.amount);
+  for (const x of [...fixed, ...expenses].flatMap(partsOf)) byCat.set(x.categoryId, (byCat.get(x.categoryId) ?? 0) + x.amount);
 
   const perDay = Array<number>(days + 1).fill(0);
   for (const e of expenses) perDay[Number(e.date.slice(8, 10))] += e.amount;

@@ -7,8 +7,8 @@ import { CategorySelect } from "@/components/category-select";
 import { Button } from "@/components/ui/button";
 import { Card, CardAction, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
-import { daysIn, fixedFor, isoDate, isPaid, summarize } from "@/lib/budget";
-import { db, newId, type Expense } from "@/lib/db";
+import { daysIn, fixedFor, isoDate, isPaid, partsOf, splitExpense, summarize } from "@/lib/budget";
+import { db, newId, type Expense, type Part } from "@/lib/db";
 import { useMonth, useMonthData } from "@/lib/hooks";
 import { fmt, toCents } from "@/lib/money";
 
@@ -19,6 +19,7 @@ export default function MonthPage() {
   const [byCat, setByCat] = useState(false); // flip the Expenses card between the dated list and per-category totals
   const [openCat, setOpenCat] = useState<string | null>(null); // category expanded in the by-category view
   const [unlocked, setUnlocked] = useState(false); // ticking a payment needs an unlock first, and it re-locks after each tick
+  const [splits, setSplits] = useState<(Partial<Part> & { key: string })[]>([]); // extra category rows in the expense form
   if (!data) return null;
 
   const { categories, fixed, expenses, income, carry, paid } = data;
@@ -33,7 +34,7 @@ export default function MonthPage() {
       .map((f) => ({ ...f, date: `${month}-${String(Math.min(f.day, daysIn(month))).padStart(2, "0")}`, isFixed: true })),
   ];
   const totals = new Map<string, number>();
-  for (const e of rows) totals.set(e.categoryId, (totals.get(e.categoryId) ?? 0) + e.amount);
+  for (const p of rows.flatMap(partsOf)) totals.set(p.categoryId, (totals.get(p.categoryId) ?? 0) + p.amount);
   const today = isoDate(new Date());
   const defaultDate = today.startsWith(month) ? today : `${month}-01`;
 
@@ -44,14 +45,25 @@ export default function MonthPage() {
     const title = String(v.get("title")).trim();
     const amount = toCents(String(v.get("amount")));
     if (!title || !(amount > 0)) return toast.error("Enter a title and an amount above 0");
-    const row = { title, amount, categoryId: String(v.get("category")), date: String(v.get("date")) };
+    const cats = v.getAll("partCategory");
+    const carved = v.getAll("partAmount").map((a, i) => ({ amount: toCents(String(a)), categoryId: String(cats[i]) }));
+    const split = splitExpense(amount, String(v.get("category")), carved);
+    if (!split) return toast.error("Each split needs an amount above 0, and together no more than the total");
+    const row = { title, amount, ...split, date: String(v.get("date")) };
     if (editing) {
       await db.expenses.update(editing.id, row);
-      return setEditing(null); // changes the form key, which remounts it empty
+      return startEdit(null); // changes the form key, which remounts it empty
     }
     await db.expenses.add({ ...row, id: newId() });
     f.reset();
+    setSplits([]);
     (f.elements.namedItem("title") as HTMLInputElement).focus();
+  }
+
+  function startEdit(e: Expense | null) {
+    setEditing(e);
+    // the main category keeps the remainder, so only the other parts get their own rows
+    setSplits(e?.parts?.filter((p) => p.categoryId !== e.categoryId).map((p) => ({ ...p, key: p.categoryId })) ?? []);
   }
 
   async function togglePaid(id: string, isOn: boolean) {
@@ -149,13 +161,36 @@ export default function MonthPage() {
           defaultValue={editing ? editing.amount / 100 : undefined}
         />
         <CategorySelect name="category" categories={categories} defaultValue={editing?.categoryId ?? categories.at(-1)?.id} />
+        {splits.map((p) => (
+          <div key={p.key} className="col-span-2 flex min-w-0 items-center gap-2">
+            <Input
+              name="partAmount"
+              placeholder="Part"
+              aria-label="Split amount"
+              inputMode="decimal"
+              autoComplete="off"
+              className="min-w-0 flex-1"
+              defaultValue={p.amount ? p.amount / 100 : undefined}
+            />
+            <div className="min-w-0 flex-1">
+              <CategorySelect name="partCategory" aria-label="Split category" categories={categories} defaultValue={p.categoryId ?? categories[0]?.id} />
+            </div>
+            <Button type="button" variant="ghost" size="icon" aria-label="Remove split" onClick={() => setSplits(splits.filter((x) => x.key !== p.key))}>
+              <Trash2 className="size-4" />
+            </Button>
+          </div>
+        ))}
+        {splits.length > 0 && <p className="col-span-2 text-xs text-muted-foreground">Amount is the total; the first category gets what&apos;s left.</p>}
+        <Button type="button" variant="outline" className="col-span-2" onClick={() => setSplits([...splits, { key: newId() }])}>
+          Split by category
+        </Button>
         <Input name="date" type="date" className="col-span-2 min-w-0 appearance-none text-left" defaultValue={editing?.date ?? defaultDate} />
         <div className="col-span-2 flex min-w-0 gap-2">
           <Button type="submit" className="min-w-0 flex-1 px-2">
             {editing ? "Save" : "Add expense"}
           </Button>
           {editing && (
-            <Button type="button" variant="outline" onClick={() => setEditing(null)}>
+            <Button type="button" variant="outline" onClick={() => startEdit(null)}>
               Cancel
             </Button>
           )}
@@ -218,7 +253,8 @@ export default function MonthPage() {
                   </button>
                   {openCat === id &&
                     rows
-                      .filter((e) => e.categoryId === id)
+                      // a split expense shows up under each of its categories, with that category's share
+                      .flatMap((e) => partsOf(e).filter((p) => p.categoryId === id).map((p) => ({ ...e, amount: p.amount })))
                       .sort((a, b) => b.date.localeCompare(a.date))
                       .map((e) => (
                         <div key={e.id} className="flex items-center justify-between gap-2 pl-4 pt-1 text-xs text-muted-foreground">
@@ -240,7 +276,7 @@ export default function MonthPage() {
                 <div className="min-w-0">
                   <div className="truncate">{e.title}</div>
                   <div className="text-xs text-muted-foreground">
-                    {e.date.slice(8)}. · {name(e.categoryId)}
+                    {e.date.slice(8)}. · {partsOf(e).map((p) => (partsOf(e).length > 1 ? `${name(p.categoryId)} ${fmt(p.amount)}` : name(p.categoryId))).join(", ")}
                     {e.isFixed && " · Fixed"}
                   </div>
                 </div>
@@ -256,7 +292,7 @@ export default function MonthPage() {
                         size="icon"
                         aria-label={`Edit ${e.title}`}
                         onClick={() => {
-                          setEditing(e);
+                          startEdit(e);
                           window.scrollTo({ top: 0 });
                         }}
                       >
@@ -267,7 +303,7 @@ export default function MonthPage() {
                         size="icon"
                         aria-label={`Delete ${e.title}`}
                         onClick={() => {
-                          if (editing?.id === e.id) setEditing(null);
+                          if (editing?.id === e.id) startEdit(null);
                           db.expenses.delete(e.id);
                         }}
                       >

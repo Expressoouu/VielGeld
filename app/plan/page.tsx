@@ -9,7 +9,7 @@ import { Sync } from "@/components/sync";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
-import { addMonths, fixedFor, isoDate, summarize } from "@/lib/budget";
+import { addMonths, fixedFor, isoDate, partsOf, summarize } from "@/lib/budget";
 import { db, newId, type Fixed } from "@/lib/db";
 import { useMonth, useMonthData } from "@/lib/hooks";
 import { CURRENCIES, fmt, toCents } from "@/lib/money";
@@ -59,7 +59,7 @@ export default function PlanPage() {
   });
 
   async function removeCategory(id: string) {
-    const used = (await db.fixed.filter((f) => f.categoryId === id).count()) + (await db.expenses.filter((e) => e.categoryId === id).count());
+    const used = (await db.fixed.filter((f) => f.categoryId === id).count()) + (await db.expenses.filter((e) => partsOf(e).some((p) => p.categoryId === id)).count());
     if (used) return toast.error("Category is in use");
     await db.categories.delete(id);
   }

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { addMonths, carryOver, daysIn, fixedFor, isPaid, summarize } from "./budget.ts";
+import { addMonths, carryOver, daysIn, fixedFor, isPaid, splitExpense, summarize } from "./budget.ts";
 import { toCents } from "./money.ts";
 
 const fixed = [
@@ -88,4 +88,15 @@ test("toCents", () => {
   assert.equal(toCents("12,50"), 1250);
   assert.equal(toCents("0.1") + toCents("0.2"), 30);
   assert.ok(Number.isNaN(toCents("abc")));
+});
+
+test("split expense: main category gets the rest and stats see each part", () => {
+  const split = splitExpense(1000, "3", [{ categoryId: "4", amount: 300 }])!;
+  assert.deepEqual(split, { categoryId: "3", parts: [{ categoryId: "3", amount: 700 }, { categoryId: "4", amount: 300 }] });
+  const s = summarize("2026-02", [], [{ id: "1", title: "x", amount: 1000, date: "2026-02-03", ...split }], []);
+  assert.deepEqual(s.byCategory, [["3", 700], ["4", 300]]);
+  assert.equal(s.variableTotal, 1000);
+  assert.deepEqual(splitExpense(1000, "3", [{ categoryId: "4", amount: 1000 }]), { categoryId: "4", parts: undefined });
+  assert.equal(splitExpense(1000, "3", [{ categoryId: "4", amount: 1001 }]), null);
+  assert.equal(splitExpense(1000, "3", [{ categoryId: "4", amount: NaN }]), null);
 });
