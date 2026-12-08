@@ -40,6 +40,11 @@ export default function StatsPage() {
   const yMax = (vals: number[]) => Math.max(...vals, 1);
 
   const empty = !cats.length;
+  // Only logged expenses can be rated, not fixed payments.
+  const ratings = ([["Good", "good"], ["Bad", "bad"], ["Not rated", undefined]] as const).map(([label, rating]) => {
+    const rows = expenses.filter((e) => e.rating === rating);
+    return { label, count: rows.length, total: rows.reduce((t, e) => t + e.amount, 0) };
+  });
   const cfg = {
     value: { label: "Amount" },
     total: { label: "Spent", color: COLORS[0] },
@@ -82,6 +87,22 @@ export default function StatsPage() {
               </div>
             </>
           )}
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle>Good vs bad</CardTitle>
+        </CardHeader>
+        <CardContent className="space-y-1 text-sm">
+          {ratings.map((r) => (
+            <div key={r.label} className="flex items-center justify-between gap-2">
+              <span className="min-w-0 truncate">
+                {r.label} ({r.count})
+              </span>
+              <span className="shrink-0">{fmt(r.total)}</span>
+            </div>
+          ))}
         </CardContent>
       </Card>
 

@@ -33,11 +33,11 @@ export function Shell({ children }: { children: React.ReactNode }) {
     setNav({ path, month, idx, dir: nav.path !== path ? Math.sign(idx - nav.idx) : month > nav.month ? 1 : -1 });
   }
 
-  // Swipe left/right anywhere on the page to move between tabs (not when starting on a form field, so text selection still works).
+  // Swipe left/right anywhere on the page to move between tabs (not when starting on a form field, so text selection still works, or on a row with its own swipe).
   const router = useRouter();
   const touch = useRef<{ x: number; y: number } | null>(null);
   const onTouchStart = (e: React.TouchEvent) => {
-    const onField = (e.target as HTMLElement).closest("input, select, textarea");
+    const onField = (e.target as HTMLElement).closest("input, select, textarea, [data-swipe]");
     touch.current = e.touches.length === 1 && !onField ? { x: e.touches[0].clientX, y: e.touches[0].clientY } : null;
   };
   const onTouchEnd = (e: React.TouchEvent) => {
