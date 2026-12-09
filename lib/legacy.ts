@@ -15,6 +15,7 @@ export async function initData(db: Dexie) {
   });
 }
 
+// eslint-disable-next-line @typescript-eslint/no-explicit-any -- legacy rows are untyped
 type Row = Record<string, any>;
 
 async function readLegacy() {
