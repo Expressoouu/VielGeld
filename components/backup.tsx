@@ -37,9 +37,12 @@ async function importData(file: File) {
   if (dump.expenses.some((e: { id: unknown }) => typeof e.id !== "string")) throw new Error("Backup is from before sync (numeric ids)");
   await db.transaction("rw", tables(), async () => {
     for (const t of tables()) {
-      await t.clear();
-      await t.bulkAdd(dump[t.name] ?? []);
+      // per-row deletes, not clear(): Dexie Cloud syncs these, so the server copy of old rows can't flow back and mix in
+      await t.bulkDelete(await t.toCollection().primaryKeys());
+      await t.bulkPut(dump[t.name] ?? []);
     }
+    // keep initData from re-seeding default categories on the next load if the backup has no "init" row
+    await db.settings.put({ key: "init", value: "1" });
   });
 }
 
