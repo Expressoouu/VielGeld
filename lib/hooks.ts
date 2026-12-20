@@ -22,8 +22,10 @@ export function useMonthData(month: string) {
     const allIncome = await db.income.toArray();
     // fixed payments ticked off by hand this month live in settings as "paid:YYYY-MM:<fixedId>"
     const paid = new Set((await db.settings.where("key").startsWith(`paid:${month}:`).toArray()).map((s) => s.key.split(":")[2]));
+    const goal = Number((await db.settings.get(`save:${month}`))?.value ?? 0) || 0; // cents to set aside this month
     return {
       currency,
+      goal,
       categories: await db.categories.toArray(),
       fixed,
       expenses: all.filter((e) => e.date.startsWith(month)),

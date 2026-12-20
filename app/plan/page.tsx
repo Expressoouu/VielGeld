@@ -19,7 +19,7 @@ export default function PlanPage() {
   const data = useMonthData(month);
   const [editing, setEditing] = useState<Fixed | null>(null);
   if (!data) return null;
-  const { categories, fixed, expenses, income, carry, paid, currency } = data;
+  const { categories, fixed, expenses, income, carry, paid, currency, goal } = data;
   const left = summarize(month, fixed, expenses, income, new Date(), carry, paid).remaining;
 
   const form = (fn: (v: FormData) => Promise<unknown> | string | void) => async (e: React.FormEvent<HTMLFormElement>) => {
@@ -38,6 +38,13 @@ export default function PlanPage() {
     if (target === left) return;
     await db.income.add({ id: newId(), title: "Balance correction", amount: target - left, date: today.startsWith(month) ? today : `${month}-01` });
     toast.success("Balance saved");
+  });
+
+  const saveGoal = form(async (v) => {
+    const cents = toCents(String(v.get("goal")) || "0");
+    if (Number.isNaN(cents) || cents < 0) return "Enter an amount of 0 or more";
+    await db.settings.put({ key: `save:${month}`, value: String(cents) });
+    toast.success("Savings goal saved");
   });
 
   // Ending an entry (edit or delete) never touches earlier months: it stops the day before the selected month.
@@ -74,6 +81,19 @@ export default function PlanPage() {
         <CardContent>
           <form onSubmit={saveBalance} className="flex gap-2">
             <Input key={`${month}-${left}`} name="balance" inputMode="decimal" defaultValue={left ? left / 100 : ""} placeholder="0,00" />
+            <Button type="submit">Save</Button>
+          </form>
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle>Save this month</CardTitle>
+          <p className="text-xs text-muted-foreground">Set aside from what you can spend in {month}. Overspending reduces it.</p>
+        </CardHeader>
+        <CardContent>
+          <form onSubmit={saveGoal} className="flex gap-2">
+            <Input key={`${month}-${goal}`} name="goal" inputMode="decimal" defaultValue={goal ? goal / 100 : ""} placeholder="0,00" />
             <Button type="submit">Save</Button>
           </form>
         </CardContent>

@@ -23,8 +23,8 @@ export default function MonthPage() {
   const [splits, setSplits] = useState<(Partial<Part> & { key: string })[]>([]); // extra category rows in the expense form
   if (!data) return null;
 
-  const { categories, fixed, expenses, income, carry, paid } = data;
-  const s = summarize(month, fixed, expenses, income, new Date(), carry, paid);
+  const { categories, fixed, expenses, income, carry, paid, goal } = data;
+  const s = summarize(month, fixed, expenses, income, new Date(), carry, paid, goal);
   const due = fixedFor(fixed, month).sort((a, b) => a.day - b.day);
   const name = (id: string) => categories.find((c) => c.id === id)?.name ?? "?";
   // Paid fixed payments are listed with the expenses, on their due day; they're managed above and on the Plan tab.
@@ -92,7 +92,7 @@ export default function MonthPage() {
       <div className="grid grid-cols-2 gap-3">
         {[
           ["Current balance", s.remaining],
-          ["Net", s.remaining - s.pendingTotal],
+          ["Net", s.net],
           ["Fixed", s.fixedTotal],
           ["Spent", s.variableTotal],
         ].map(([label, v]) => (
@@ -102,6 +102,12 @@ export default function MonthPage() {
               <div className={`text-lg font-semibold ${(v as number) < 0 && label !== "Spent" && label !== "Fixed" ? "text-destructive" : ""}`}>
                 {fmt(v as number)}
               </div>
+              {label === "Net" && s.goal > 0 && (
+                <div className="text-xs text-muted-foreground">
+                  saving {fmt(s.saved)}
+                  {s.saved < s.goal && ` of ${fmt(s.goal)}`}
+                </div>
+              )}
               {label === "Fixed" && s.pendingTotal > 0 && <div className="text-xs text-muted-foreground">{fmt(s.pendingTotal)} to go</div>}
             </CardContent>
           </Card>

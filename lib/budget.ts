@@ -57,7 +57,7 @@ export function carryOver(month: string, fixed: Fixed[], expenses: Expense[], in
 }
 
 /** Everything for one month. Pass all fixed payments; the ones active in `month` are picked here. `carry` is from carryOver(). */
-export function summarize(month: string, allFixed: Fixed[], expenses: Expense[], income: Income[], today = new Date(), carry = 0, manual = new Set<string>()) {
+export function summarize(month: string, allFixed: Fixed[], expenses: Expense[], income: Income[], today = new Date(), carry = 0, manual = new Set<string>(), goal = 0) {
   const days = daysIn(month);
   const fixed = fixedFor(allFixed, month);
   const unpaid = fixed.filter((f) => !isPaid(f, month, today, manual));
@@ -66,6 +66,11 @@ export function summarize(month: string, allFixed: Fixed[], expenses: Expense[],
   const variableTotal = expenses.reduce((s, e) => s + e.amount, 0);
   const incomeTotal = income.reduce((s, i) => s + i.amount, 0);
   const remaining = incomeTotal + carry - fixedTotal - variableTotal;
+
+  // The savings goal is set aside first; overspending eats into it (never below 0), and only then does net go negative.
+  const spendable = remaining - pendingTotal;
+  const saved = Math.max(0, Math.min(goal, spendable));
+  const net = spendable - saved;
 
   const byCat = new Map<string, number>();
   for (const x of [...fixed, ...expenses].flatMap(partsOf)) byCat.set(x.categoryId, (byCat.get(x.categoryId) ?? 0) + x.amount);
@@ -79,7 +84,7 @@ export function summarize(month: string, allFixed: Fixed[], expenses: Expense[],
   // Spendable per day for the rest of the month; only meaningful for the current month.
   const isCurrent = isoDate(today).slice(0, 7) === month;
   const daysLeft = days - today.getDate() + 1;
-  const safePerDay = isCurrent ? Math.floor((remaining - pendingTotal) / daysLeft) : null;
+  const safePerDay = isCurrent ? Math.floor(net / daysLeft) : null;
 
-  return { income: incomeTotal, carry, fixedTotal, pendingTotal, variableTotal, remaining, byCategory: [...byCat], daily, safePerDay };
+  return { income: incomeTotal, carry, fixedTotal, pendingTotal, variableTotal, remaining, net, saved, goal, byCategory: [...byCat], daily, safePerDay };
 }

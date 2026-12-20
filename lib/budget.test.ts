@@ -100,3 +100,12 @@ test("split expense: main category gets the rest and stats see each part", () =>
   assert.equal(splitExpense(1000, "3", [{ categoryId: "4", amount: 1001 }]), null);
   assert.equal(splitExpense(1000, "3", [{ categoryId: "4", amount: NaN }]), null);
 });
+
+test("savings goal is reduced by overspending before net goes negative", () => {
+  const inc = [{ id: "i", title: "x", amount: 1000, date: "2026-03-01" }];
+  const spend = (amount: number) => [{ id: "e", title: "x", amount, categoryId: "c", date: "2026-03-02" }];
+  const at = (a: number) => summarize("2026-03", [], spend(a), inc, new Date(2026, 2, 5), 0, new Set(), 300);
+  assert.deepEqual([at(100).saved, at(100).net], [300, 600]);
+  assert.deepEqual([at(800).saved, at(800).net], [200, 0]);
+  assert.deepEqual([at(1200).saved, at(1200).net], [0, -200]);
+});
