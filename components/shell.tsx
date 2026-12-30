@@ -1,28 +1,26 @@
 "use client";
 
-import { BarChart3, ChevronLeft, ChevronRight, ListChecks, Moon, Receipt, Sun } from "lucide-react";
+import { Moon, Sun } from "lucide-react";
 import { useTheme } from "next-themes";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useRef, useState } from "react";
-import { addMonths } from "@/lib/budget";
+import { MonthNav } from "@/components/month-nav";
 import { useMonth } from "@/lib/hooks";
 import { swipeStep } from "@/lib/swipe";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 
 const tabs = [
-  { href: "/", label: "Month", Icon: Receipt },
-  { href: "/plan", label: "Plan", Icon: ListChecks },
-  { href: "/stats", label: "Stats", Icon: BarChart3 },
+  { href: "/", label: "Month" },
+  { href: "/plan", label: "Plan" },
+  { href: "/stats", label: "Stats" },
 ];
 
 export function Shell({ children }: { children: React.ReactNode }) {
   const month = useMonth();
   const path = usePathname();
   const { resolvedTheme, setTheme } = useTheme();
-  const [y, m] = month.split("-").map(Number);
-  const label = new Date(y, m - 1).toLocaleDateString("en", { month: "long", year: "numeric" });
   const go = (href: string, mo = month) => `${href}?m=${mo}`;
 
   // Slide direction for the page-change animation, derived during render from what changed:
@@ -49,23 +47,32 @@ export function Shell({ children }: { children: React.ReactNode }) {
     if (step && next) router.push(go(next.href));
   };
 
+  const tabLinks = (cls: string) =>
+    tabs.map(({ href, label }) => (
+      <Link
+        key={href}
+        href={go(href)}
+        aria-current={path === href ? "page" : undefined}
+        className={cn("label border-transparent hover:text-foreground", cls, path === href && "border-primary text-foreground")}
+      >
+        {label}
+      </Link>
+    ));
+
   return (
     // flex-1 main below, so the whole screen is swipeable, not just the content.
     <div className="flex min-h-dvh touch-pan-y flex-col" onTouchStart={onTouchStart} onTouchEnd={onTouchEnd}>
-      <header className="sticky top-0 z-10 border-b bg-background/80 pt-[env(safe-area-inset-top)] backdrop-blur">
-        <div className="mx-auto flex max-w-xl items-center justify-between gap-2 p-2">
-          <div className="flex min-w-0 items-center">
-            <Link href={go(path, addMonths(month, -1))} aria-label="Previous month" className="shrink-0 p-2">
-              <ChevronLeft className="size-5" />
-            </Link>
-            <span className="w-40 truncate text-center font-semibold">{label}</span>
-            <Link href={go(path, addMonths(month, 1))} aria-label="Next month" className="shrink-0 p-2">
-              <ChevronRight className="size-5" />
-            </Link>
+      <header className="sticky top-0 z-10 border-b bg-background/90 pt-[env(safe-area-inset-top)] backdrop-blur">
+        <div className="mx-auto flex max-w-[1680px] items-center gap-8 px-2 md:px-12">
+          <div className="md:hidden">
+            <MonthNav />
           </div>
+          <span className="hidden font-bold tracking-tight md:block">VielGeld</span>
+          <nav className="hidden gap-6 md:flex">{tabLinks("border-b-[3px] pt-5 pb-4")}</nav>
           <Button
             variant="ghost"
             size="icon"
+            className="ml-auto"
             aria-label="Toggle theme"
             onClick={() => setTheme(resolvedTheme === "dark" ? "light" : "dark")}
           >
@@ -74,12 +81,12 @@ export function Shell({ children }: { children: React.ReactNode }) {
           </Button>
         </div>
       </header>
-      <main className="mx-auto w-full max-w-xl flex-1 p-4 pb-[calc(5.5rem+env(safe-area-inset-bottom))]">
+      <main className="mx-auto w-full max-w-[1680px] flex-1 p-4 pb-[calc(5.5rem+env(safe-area-inset-bottom))] md:px-12 md:py-10">
         {/* Remounting on tab/month change replays the slide-in, like WorkoutLog's day swipe. */}
         <div
           key={`${path}${month}`}
           className={cn(
-            "animate-in space-y-6 fade-in duration-200 motion-reduce:animate-none",
+            "animate-in space-y-10 fade-in duration-200 motion-reduce:animate-none",
             nav.dir > 0 && "slide-in-from-right-8",
             nav.dir < 0 && "slide-in-from-left-8",
           )}
@@ -87,24 +94,8 @@ export function Shell({ children }: { children: React.ReactNode }) {
           {children}
         </div>
       </main>
-      {/* Same bar as WorkoutLog: equal-width tabs, 10px uppercase labels, accent bar on the current tab. */}
-      <nav className="fixed inset-x-0 bottom-0 z-10 border-t bg-background/80 pb-[env(safe-area-inset-bottom)] backdrop-blur">
-        <div className="mx-auto grid max-w-xl grid-cols-3">
-          {tabs.map(({ href, label, Icon }) => (
-            <Link
-              key={href}
-              href={go(href)}
-              aria-current={path === href ? "page" : undefined}
-              className={cn(
-                "relative flex flex-col items-center gap-1 py-2.5 text-[10px] tracking-widest text-muted-foreground uppercase transition-colors hover:text-foreground",
-                path === href && "text-primary before:absolute before:inset-x-6 before:top-0 before:h-0.5 before:bg-primary",
-              )}
-            >
-              <Icon className="size-5" />
-              {label}
-            </Link>
-          ))}
-        </div>
+      <nav className="fixed inset-x-0 bottom-0 z-10 grid grid-cols-3 border-t bg-background/90 pb-[env(safe-area-inset-bottom)] text-center backdrop-blur md:hidden">
+        {tabLinks("border-t-[3px] pt-3.5 pb-4")}
       </nav>
     </div>
   );

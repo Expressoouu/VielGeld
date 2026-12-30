@@ -5,6 +5,7 @@ import { useState } from "react";
 import { toast } from "sonner";
 import { Backup } from "@/components/backup";
 import { CategorySelect } from "@/components/category-select";
+import { PageHead } from "@/components/page-head";
 import { Sync } from "@/components/sync";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -73,6 +74,10 @@ export default function PlanPage() {
 
   return (
     <>
+      <PageHead label="Plan">
+        <h1 className="display">Plan</h1>
+      </PageHead>
+      <div className="grid items-start gap-x-6 gap-y-10 md:grid-cols-2 lg:grid-cols-3">
       <Card>
         <CardHeader>
           <CardTitle>Current balance</CardTitle>
@@ -81,7 +86,7 @@ export default function PlanPage() {
         <CardContent>
           <form onSubmit={saveBalance} className="flex gap-2">
             <Input key={`${month}-${left}`} name="balance" inputMode="decimal" defaultValue={left ? left / 100 : ""} placeholder="0,00" />
-            <Button type="submit">Save</Button>
+            <Button type="submit" variant="outline">Save</Button>
           </form>
         </CardContent>
       </Card>
@@ -94,7 +99,7 @@ export default function PlanPage() {
         <CardContent>
           <form onSubmit={saveGoal} className="flex gap-2">
             <Input key={`${month}-${goal}`} name="goal" inputMode="decimal" defaultValue={goal ? goal / 100 : ""} placeholder="0,00" />
-            <Button type="submit">Save</Button>
+            <Button type="submit" variant="outline">Save</Button>
           </form>
         </CardContent>
       </Card>
@@ -106,7 +111,7 @@ export default function PlanPage() {
         </CardHeader>
         <CardContent className="space-y-3">
           {fixedFor(fixed, month).map((f) => (
-            <div key={f.id} className="flex items-center justify-between gap-2">
+            <div key={f.id} className="flex items-center justify-between gap-2 border-b pb-3">
               <div className="min-w-0">
                 <div className="truncate">{f.title}</div>
                 <div className="truncate text-xs text-muted-foreground">
@@ -170,7 +175,7 @@ export default function PlanPage() {
           ))}
           <form onSubmit={addCategory} className="flex gap-2">
             <Input name="name" placeholder="New category" autoComplete="off" />
-            <Button type="submit">Add</Button>
+            <Button type="submit" variant="outline">Add</Button>
           </form>
         </CardContent>
       </Card>
@@ -184,7 +189,7 @@ export default function PlanPage() {
             value={currency}
             onChange={(e) => db.settings.put({ key: "currency", value: e.target.value })}
             aria-label="Currency"
-            className="h-8 w-full rounded-lg border border-input bg-transparent px-2.5 text-base outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 dark:bg-input/30 md:text-sm"
+            className="h-11 w-full rounded-md border border-input bg-panel px-3 text-base outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
           >
             {CURRENCIES.map((c) => (
               <option key={c} className="bg-background">
@@ -216,6 +221,7 @@ export default function PlanPage() {
           <Backup />
         </CardContent>
       </Card>
+      </div>
     </>
   );
 }

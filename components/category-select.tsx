@@ -8,7 +8,7 @@ export function CategorySelect({
   return (
     <select
       {...props}
-      className="h-8 w-full min-w-0 rounded-lg border border-input bg-transparent px-2.5 text-base outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 dark:bg-input/30 md:text-sm"
+      className="h-11 w-full min-w-0 rounded-md border border-input bg-panel px-3 text-base outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 "
     >
       {categories.map((c) => (
         <option key={c.id} value={c.id} className="bg-background">

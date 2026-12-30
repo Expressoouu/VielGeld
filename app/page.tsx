@@ -4,6 +4,7 @@ import { Lock, LockOpen, Pencil, ThumbsDown, ThumbsUp, Trash2 } from "lucide-rea
 import { useState } from "react";
 import { toast } from "sonner";
 import { CategorySelect } from "@/components/category-select";
+import { PageHead } from "@/components/page-head";
 import { SwipeRow } from "@/components/swipe-row";
 import { Button } from "@/components/ui/button";
 import { Card, CardAction, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -89,80 +90,40 @@ export default function MonthPage() {
 
   return (
     <>
-      <div className="grid grid-cols-2 gap-3">
-        {[
-          ["Current balance", s.remaining],
-          ["Net", s.net],
-          ["Fixed", s.fixedTotal],
-          ["Spent", s.variableTotal],
-        ].map(([label, v]) => (
-          <Card key={label} size="sm">
-            <CardContent>
-              <div className="text-sm text-muted-foreground">{label}</div>
-              <div className={`text-lg font-semibold ${(v as number) < 0 && label !== "Spent" && label !== "Fixed" ? "text-destructive" : ""}`}>
-                {fmt(v as number)}
-              </div>
-              {label === "Net" && s.goal > 0 && (
-                <div className="text-xs text-muted-foreground">
-                  saving {fmt(s.saved)}
-                  {s.saved < s.goal && ` of ${fmt(s.goal)}`}
-                </div>
-              )}
-              {label === "Fixed" && s.pendingTotal > 0 && <div className="text-xs text-muted-foreground">{fmt(s.pendingTotal)} to go</div>}
-            </CardContent>
-          </Card>
-        ))}
-      </div>
-      {due.length > 0 && (
-        <Card size="sm">
-          <CardHeader>
-            <CardTitle>Upcoming payments</CardTitle>
-            <CardAction>
-              <Button variant="ghost" size="icon" aria-label={unlocked ? "Lock payments" : "Unlock to tick payments"} onClick={() => setUnlocked(!unlocked)}>
-                {unlocked ? <LockOpen className="size-4" /> : <Lock className="size-4" />}
-              </Button>
-            </CardAction>
-          </CardHeader>
-          <CardContent className="space-y-2">
-            {due.map((f) => {
-              const done = isPaid(f, month, new Date(), paid);
-              const auto = done && !paid.has(f.id); // date passed: can't be un-ticked
-              return (
-                <label key={f.id} className={`flex items-center gap-2 ${done ? "text-muted-foreground line-through" : ""}`}>
-                  <input
-                    type="checkbox"
-                    className="size-4 shrink-0"
-                    checked={done}
-                    disabled={!unlocked || auto}
-                    onChange={() => togglePaid(f.id, done)}
-                  />
-                  <span className="min-w-0 flex-1">
-                    <span className="block truncate">{f.title}</span>
-                    <span className="block text-xs">due {Math.min(f.day, daysIn(month))}.</span>
-                  </span>
-                  <span className="shrink-0">{fmt(f.amount)}</span>
-                </label>
-              );
-            })}
-          </CardContent>
-        </Card>
-      )}
-      {carry !== 0 && (
-        <p className="text-center text-sm text-muted-foreground">
-          Carried over: <b className={carry < 0 ? "text-destructive" : "text-foreground"}>{fmt(carry)}</b>
-        </p>
-      )}
-      {s.safePerDay !== null && (
-        <p className="text-center text-sm text-muted-foreground">
-          Safe to spend: <b className="text-foreground">{fmt(s.safePerDay)}</b> / day
-        </p>
-      )}
-      {!carry && !income.length && !expenses.length && (
-        <p className="text-center text-sm text-muted-foreground">Set your current balance on the Plan tab.</p>
-      )}
+      <PageHead label="Month">
+        <p className="label">Current balance</p>
+        {/* red means you are in the minus, so a positive balance stays in ink */}
+        <p className={`display break-words ${s.remaining < 0 ? "text-accent-ink" : ""}`}>{fmt(s.remaining)}</p>
+        {carry !== 0 && (
+          <p className="lede mt-1">
+            <span className={carry < 0 ? "text-accent-ink" : ""}>{fmt(carry)}</span> carried over.
+          </p>
+        )}
+        <dl className="mt-5 grid grid-cols-2 gap-x-6 gap-y-4 lg:grid-cols-4">
+          {(
+            [
+              ["Net", s.net, s.net < 0, s.goal > 0 ? `saving ${fmt(s.saved)}${s.saved < s.goal ? ` of ${fmt(s.goal)}` : ""}` : ""],
+              ["Fixed", s.fixedTotal, false, s.pendingTotal > 0 ? `${fmt(s.pendingTotal)} to go` : ""],
+              ["Spent", s.variableTotal, false, ""],
+              ...(s.safePerDay !== null ? [["Safe per day", s.safePerDay, false, ""] as const] : []),
+            ] as const
+          ).map(([label, v, minus, note]) => (
+            <div key={label} className="flex min-w-0 flex-col">
+              <dt className="label order-2">{label}</dt>
+              <dd className={`order-1 font-mono text-xl tabular-nums md:text-3xl ${minus ? "text-accent-ink" : ""}`}>{fmt(v)}</dd>
+              {note && <dd className="order-3 text-xs text-muted-foreground">{note}</dd>}
+            </div>
+          ))}
+        </dl>
+        {!carry && !income.length && !expenses.length && <p className="lede mt-4">Set your current balance on the Plan tab.</p>}
+      </PageHead>
 
+      {/* phone order: add, payments, income, expenses. Wide: expenses left (7), the rest right (4). */}
+      <div className="grid items-start gap-x-6 gap-y-10 lg:grid-cols-12">
+      <div className="flex min-w-0 flex-col gap-10 lg:col-span-4 lg:col-start-9 lg:row-start-1">
       {/* key remounts the form when switching between add/edit or months so defaults reset */}
-      <form key={`${month}-${editing?.id ?? "new"}`} onSubmit={submit} className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)] gap-2">
+      <form id="expense-form" key={`${month}-${editing?.id ?? "new"}`} onSubmit={submit} className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)] gap-2 border-t-2 border-foreground pt-3">
+        <h2 className="col-span-2 text-xl font-medium tracking-tight">{editing ? "Edit expense" : "Add expense"}</h2>
         <Input name="title" placeholder="What?" className="col-span-2" autoComplete="off" defaultValue={editing?.title} />
         <Input
           name="amount"
@@ -208,39 +169,74 @@ export default function MonthPage() {
         </div>
       </form>
 
+      {due.length > 0 && (
+        <Card size="sm">
+          <CardHeader>
+            <CardTitle>Upcoming payments</CardTitle>
+            <CardAction>
+              <Button variant="ghost" size="icon" aria-label={unlocked ? "Lock payments" : "Unlock to tick payments"} onClick={() => setUnlocked(!unlocked)}>
+                {unlocked ? <LockOpen className="size-4" /> : <Lock className="size-4" />}
+              </Button>
+            </CardAction>
+          </CardHeader>
+          <CardContent className="divide-y">
+            {due.map((f) => {
+              const done = isPaid(f, month, new Date(), paid);
+              const auto = done && !paid.has(f.id); // date passed: can't be un-ticked
+              return (
+                <label key={f.id} className={`flex items-center gap-3 py-2.5 ${done ? "text-muted-foreground line-through" : ""}`}>
+                  <input
+                    type="checkbox"
+                    checked={done}
+                    disabled={!unlocked || auto}
+                    onChange={() => togglePaid(f.id, done)}
+                  />
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate">{f.title}</span>
+                    <span className="block text-xs">due {Math.min(f.day, daysIn(month))}.</span>
+                  </span>
+                  <span className="shrink-0 font-mono tabular-nums">{fmt(f.amount)}</span>
+                </label>
+              );
+            })}
+          </CardContent>
+        </Card>
+      )}
       <Card>
         <CardHeader>
           <CardTitle>Income</CardTitle>
         </CardHeader>
-        <CardContent className="space-y-2">
+        <CardContent>
           {[...income]
             .sort((a, b) => b.date.localeCompare(a.date))
             .map((i) => (
-              <div key={i.id} className="flex items-center justify-between gap-2">
+              <div key={i.id} className="flex items-center justify-between gap-2 border-b py-2">
                 <div className="min-w-0">
                   <div className="truncate">{i.title}</div>
                   <div className="text-xs text-muted-foreground">{i.date.slice(8)}.</div>
                 </div>
                 <div className="flex shrink-0 items-center gap-1">
-                  {fmt(i.amount)}
+                  <span className="font-mono tabular-nums">{fmt(i.amount)}</span>
                   <Button variant="ghost" size="icon" aria-label={`Delete ${i.title}`} onClick={() => db.income.delete(i.id)}>
                     <Trash2 className="size-4" />
                   </Button>
                 </div>
               </div>
             ))}
-          <form key={`${month}-income`} onSubmit={addIncome} className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)] gap-2">
+          <form key={`${month}-income`} onSubmit={addIncome} className="mt-3 grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)] gap-2">
             <Input name="title" placeholder="Source (e.g. Salary)" className="col-span-2" autoComplete="off" />
             <Input name="amount" placeholder="Amount" inputMode="decimal" autoComplete="off" />
             <Input name="date" type="date" className="min-w-0 appearance-none text-left" defaultValue={defaultDate} />
-            <Button type="submit" className="col-span-2">
+            <Button type="submit" variant="outline" className="col-span-2">
               Add income
             </Button>
           </form>
         </CardContent>
       </Card>
 
-      <Card>
+      </div>
+
+      <Card className="min-w-0 lg:col-span-7 lg:row-start-1">
         <CardHeader>
           <CardTitle>Expenses</CardTitle>
           <CardAction>
@@ -249,7 +245,7 @@ export default function MonthPage() {
             </Button>
           </CardAction>
         </CardHeader>
-        <CardContent className="space-y-2">
+        <CardContent className="divide-y [&>*]:py-2.5">
           {byCat
             ? [...totals].sort((a, b) => b[1] - a[1]).map(([id, amount]) => (
                 <div key={id}>
@@ -260,7 +256,7 @@ export default function MonthPage() {
                     onClick={() => setOpenCat(openCat === id ? null : id)}
                   >
                     <span className="min-w-0 truncate">{name(id)}</span>
-                    <span className="shrink-0">{fmt(amount)}</span>
+                    <span className="shrink-0 font-mono tabular-nums">{fmt(amount)}</span>
                   </button>
                   {openCat === id &&
                     rows
@@ -285,8 +281,8 @@ export default function MonthPage() {
                 <div className="min-w-0">
                   <div className="flex items-center gap-1">
                     <span className="truncate">{e.title}</span>
-                    {"rating" in e && e.rating === "good" && <ThumbsUp aria-label="Good" className="size-3 shrink-0 text-green-600" />}
-                    {"rating" in e && e.rating === "bad" && <ThumbsDown aria-label="Bad" className="size-3 shrink-0 text-destructive" />}
+                    {"rating" in e && e.rating === "good" && <ThumbsUp aria-label="Good" className="size-3 shrink-0" />}
+                    {"rating" in e && e.rating === "bad" && <ThumbsDown aria-label="Bad" className="size-3 shrink-0 text-accent-ink" />}
                   </div>
                   <div className="text-xs text-muted-foreground">
                     {e.date.slice(8)}. · {partsOf(e).map((p) => (partsOf(e).length > 1 ? `${name(p.categoryId)} ${fmt(p.amount)}` : name(p.categoryId))).join(", ")}
@@ -294,10 +290,10 @@ export default function MonthPage() {
                   </div>
                 </div>
                 <div className="flex shrink-0 items-center gap-1">
-                  {fmt(e.amount)}
+                  <span className="font-mono tabular-nums">{fmt(e.amount)}</span>
                   {e.isFixed ? (
                     // spacer keeps amounts aligned with rows that have two buttons
-                    <span className="w-17 shrink-0" />
+                    <span className="w-23 shrink-0" />
                   ) : (
                     <>
                       <Button
@@ -306,7 +302,7 @@ export default function MonthPage() {
                         aria-label={`Edit ${e.title}`}
                         onClick={() => {
                           startEdit(e);
-                          window.scrollTo({ top: 0 });
+                          document.getElementById("expense-form")?.scrollIntoView({ block: "center" });
                         }}
                       >
                         <Pencil className="size-4" />
@@ -328,7 +324,7 @@ export default function MonthPage() {
                 </div>
               );
               return (
-                <div key={e.id} className={i > 0 && arr[i - 1].date !== e.date ? "border-t border-primary pt-2" : ""}>
+                <div key={e.id} className={i > 0 && arr[i - 1].date !== e.date ? "border-t-foreground" : ""}>
                   {e.isFixed ? (
                     row
                   ) : (
@@ -342,7 +338,7 @@ export default function MonthPage() {
           {!rows.length && <p className="text-sm text-muted-foreground">Nothing yet this month.</p>}
         </CardContent>
       </Card>
-
+      </div>
     </>
   );
 }

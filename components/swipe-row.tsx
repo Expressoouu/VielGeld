@@ -54,8 +54,8 @@ export function SwipeRow({ label, onRate, children }: { label: string; onRate: (
         <div
           aria-hidden
           className={cn(
-            "absolute inset-0 flex items-center px-5 text-white",
-            dx > 0 ? "justify-start bg-green-600" : "justify-end bg-red-600",
+            "absolute inset-0 flex items-center px-5",
+            dx > 0 ? "justify-start bg-foreground text-background" : "justify-end bg-primary text-primary-foreground",
           )}
         >
           <Icon className={cn("size-5 transition-transform motion-reduce:transition-none", armed ? "scale-125" : "scale-75 opacity-60")} />

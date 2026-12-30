@@ -1,7 +1,8 @@
 "use client";
 
 import { useLiveQuery } from "dexie-react-hooks";
-import { Bar, CartesianGrid, Cell, ComposedChart, Line, LineChart, Pie, PieChart, ReferenceLine, XAxis, YAxis } from "recharts";
+import { Bar, CartesianGrid, ComposedChart, Line, LineChart, ReferenceLine, XAxis, YAxis } from "recharts";
+import { PageHead } from "@/components/page-head";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { ChartContainer, ChartTooltip, ChartTooltipContent } from "@/components/ui/chart";
 import { addMonths, carryOver, fixedFor, summarize } from "@/lib/budget";
@@ -9,7 +10,6 @@ import { db } from "@/lib/db";
 import { useMonth, useMonthData } from "@/lib/hooks";
 import { fmt } from "@/lib/money";
 
-const COLORS = [1, 2, 3, 4, 5].map((n) => `var(--chart-${n})`);
 const money = (v: unknown) => fmt(Number(v) * 100); // chart data is in euros, fmt wants cents
 
 export default function StatsPage() {
@@ -25,8 +25,7 @@ export default function StatsPage() {
 
   const cats = s.byCategory
     .map(([id, cents]) => ({ name: categories.find((c) => c.id === id)?.name ?? "?", value: cents / 100 }))
-    .sort((a, b) => b.value - a.value)
-    .map((c, i) => ({ ...c, fill: COLORS[i % COLORS.length] }));
+    .sort((a, b) => b.value - a.value);
 
   const months = Array.from({ length: 12 }, (_, i) => addMonths(month, i - 11)).map((m) => ({
     month: m.slice(2),
@@ -46,16 +45,19 @@ export default function StatsPage() {
     return { label, count: rows.length, total: rows.reduce((t, e) => t + e.amount, 0) };
   });
   const cfg = {
-    value: { label: "Amount" },
-    total: { label: "Spent", color: COLORS[0] },
-    spent: { label: "Spent", color: COLORS[0] },
-    income: { label: "Income", color: COLORS[2] },
-    balance: { label: "Balance", color: COLORS[1] },
+    total: { label: "Spent", color: "var(--chart-1)" },
+    spent: { label: "Spent", color: "var(--chart-1)" },
+    income: { label: "Income", color: "var(--chart-3)" },
+    balance: { label: "Balance", color: "var(--chart-2)" },
   };
 
   return (
     <>
-      <Card>
+      <PageHead label="Stats">
+        <h1 className="display">Stats</h1>
+      </PageHead>
+      <div className="grid items-start gap-x-6 gap-y-10 lg:grid-cols-2">
+      <Card className="min-w-0">
         <CardHeader>
           <CardTitle>By category</CardTitle>
         </CardHeader>
@@ -63,34 +65,23 @@ export default function StatsPage() {
           {empty ? (
             <p className="text-sm text-muted-foreground">No data this month.</p>
           ) : (
-            <>
-              <ChartContainer config={cfg} className="mx-auto aspect-square max-h-56">
-                <PieChart>
-                  <ChartTooltip content={<ChartTooltipContent hideLabel formatter={(v, n) => `${n}: ${money(v)}`} />} />
-                  <Pie data={cats} dataKey="value" nameKey="name" innerRadius="55%" stroke="none">
-                    {cats.map((c) => (
-                      <Cell key={c.name} fill={c.fill} />
-                    ))}
-                  </Pie>
-                </PieChart>
-              </ChartContainer>
-              <div className="mt-3 space-y-1">
-                {cats.map((c) => (
-                  <div key={c.name} className="flex items-center justify-between gap-2 text-sm">
-                    <span className="flex min-w-0 items-center gap-2">
-                      <span className="size-2.5 shrink-0 rounded-full" style={{ background: c.fill }} />
-                      <span className="truncate">{c.name}</span>
-                    </span>
-                    <span className="shrink-0">{money(c.value)}</span>
+            <ul>
+              {cats.map((c, i) => (
+                <li key={c.name} className="border-b py-2.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="min-w-0 truncate">{c.name}</span>
+                    <span className="shrink-0 font-mono tabular-nums">{money(c.value)}</span>
                   </div>
-                ))}
-              </div>
-            </>
+                  {/* bar length is relative to the biggest category; only the top one is red */}
+                  <div className={`mt-1.5 h-1 ${i ? "bg-muted-foreground" : "bg-primary"}`} style={{ width: `${(c.value / cats[0].value) * 100}%` }} />
+                </li>
+              ))}
+            </ul>
           )}
         </CardContent>
       </Card>
 
-      <Card>
+      <Card className="min-w-0">
         <CardHeader>
           <CardTitle>Good vs bad</CardTitle>
         </CardHeader>
@@ -106,7 +97,7 @@ export default function StatsPage() {
         </CardContent>
       </Card>
 
-      <Card>
+      <Card className="min-w-0">
         <CardHeader>
           <CardTitle>Spending through the month</CardTitle>
         </CardHeader>
@@ -124,7 +115,7 @@ export default function StatsPage() {
         </CardContent>
       </Card>
 
-      <Card>
+      <Card className="min-w-0">
         <CardHeader>
           <CardTitle>Last 12 months</CardTitle>
         </CardHeader>
@@ -135,13 +126,14 @@ export default function StatsPage() {
               <XAxis dataKey="month" tickLine={false} tickFormatter={(m: string) => m.slice(3)} />
               <YAxis hide domain={[(lo: number) => Math.min(lo, 0), (hi: number) => Math.max(hi, 1)]} />
               <ChartTooltip content={<ChartTooltipContent formatter={(v, n) => `${n}: ${money(v)}`} />} />
-              <Bar dataKey="spent" fill="var(--color-spent)" radius={3} />
-              <Bar dataKey="income" fill="var(--color-income)" radius={3} />
+              <Bar dataKey="spent" fill="var(--color-spent)" />
+              <Bar dataKey="income" fill="var(--color-income)" />
               <Line dataKey="balance" type="monotone" stroke="var(--color-balance)" strokeWidth={2} dot={false} />
             </ComposedChart>
           </ChartContainer>
         </CardContent>
       </Card>
+      </div>
     </>
   );
 }
